@@ -163,15 +163,15 @@
           :schema $ quote $ Fn Op (-> Unit) (:features :io :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! () (hint-fn Async)
-            if dev? $ load-console-formatter!
-            js-await $ initializeContext
+            if dev? $ calcit.js/load-console-formatter!
+            calcit.js/js-await $ initializeContext
             initializeCanvasTextures
             reset-clear-color! $ .unwrap-or bg-color $ lagopus.config/ClearColor :rgba 0.85 0.89 0.99 1
             render-app!
             renderControl
             startControlLoop 10 onControlEvent
-            set! js/window.__lagopusHandleCompilationInfo handle-compilation
-            set! js/window.onresize $ fn (e) (resetCanvasSize canvas) (initializeCanvasTextures) (paintLagopusTree)
+            calcit.js/set! js/window.__lagopusHandleCompilationInfo handle-compilation
+            calcit.js/set! js/window.onresize $ fn (e) (resetCanvasSize canvas) (initializeCanvasTextures) (paintLagopusTree)
             resetCanvasSize canvas
             add-watch! *store :change $ fn (next store) (render-app!)
             setupMouseEvents canvas
@@ -201,7 +201,7 @@
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'setup-roll! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn setup-roll! () (set! js/window.roll roll!) (cancel-roll!) (roll!) &unit
+          :code $ quote $ defn setup-roll! () (calcit.js/set! js/window.roll roll!) (cancel-roll!) (roll!) &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
       :ns $ %{} 'NsEntry (:doc |)
@@ -274,15 +274,15 @@
                       negate $ sin da
                       cos da
                       , 0
-                  .!reset atomViewerForward $ js-array
+                  .!reset atomViewerForward $ calcit.js/js-array
                     .unwrap $ nth front 0
                     .unwrap $ nth front 1
                     .unwrap $ nth front 2
-                  .!reset atomViewerPosition $ js-array
+                  .!reset atomViewerPosition $ calcit.js/js-array
                     .unwrap $ nth p 0
                     .unwrap $ nth p 1
                     .unwrap $ nth p 2
-                  .!reset atomViewerUpward $ js-array
+                  .!reset atomViewerUpward $ calcit.js/js-array
                     .unwrap $ nth up 0
                     .unwrap $ nth up 1
                     .unwrap $ nth up 2
