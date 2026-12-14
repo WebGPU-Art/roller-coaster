@@ -26,11 +26,11 @@
               comp-polylines $ {} $ :writer
                 fn (write!)
                   hint-fn $ Fn
-                    Fn TrackVertex $ -> Unit
+                    Fn PolylineChunk $ -> Unit
                     -> Unit
                   &doseq
                     idx $ range 10000
-                    write! $ TrackVertex :vertex
+                    write! $ PolylinePoint :vertex
                       helix-calc-position $ * 0.1 idx
                       , 200
                   , &unit
@@ -42,23 +42,24 @@
                 size $ .unwrap-or (get options :size) 400
                 h $ * size 20
                 many 2000
-              object $ {} (:shader cube-wgsl)
-                :topology $ do :line-strip :triangle-list
-                :attrs-list $ [] $ :: :float32x3 :position
-                :data $ -> (range many)
+              object $ {}
+                :shader $ opt $ contract/expect-string |cube.wgsl cube-wgsl
+                :topology $ opt :triangle-list
+                :attrs-list $ opt $ [] (AttrShorthand :float32x3 :position)
+                :data $ opt $ -> (range many)
                   map $ fn (idx)
                     let
                         base $ rand-pos 800000
                       []
-                        MeshVertex :vertex $ v+ base $ v3 0 0 0
-                        MeshVertex :vertex $ v+ base $ v3 0 h 0
-                        MeshVertex :vertex $ v+ base $ v3 0 h size
-                        MeshVertex :vertex $ v+ base $ v3 0 0 size
-                        MeshVertex :vertex $ v+ base $ v3 size 0 0
-                        MeshVertex :vertex $ v+ base $ v3 size h 0
-                        MeshVertex :vertex $ v+ base $ v3 size h size
-                        MeshVertex :vertex $ v+ base $ v3 size 0 size
-                :indices $ -> (range many)
+                        VertexRow :v1 $ v+ base $ v3 0 0 0
+                        VertexRow :v1 $ v+ base $ v3 0 h 0
+                        VertexRow :v1 $ v+ base $ v3 0 h size
+                        VertexRow :v1 $ v+ base $ v3 0 0 size
+                        VertexRow :v1 $ v+ base $ v3 size 0 0
+                        VertexRow :v1 $ v+ base $ v3 size h 0
+                        VertexRow :v1 $ v+ base $ v3 size h size
+                        VertexRow :v1 $ v+ base $ v3 size 0 size
+                :indices $ opt $ -> (range many)
                   map $ fn (idx)
                     ->
                       [] ([] 0 1 2 0 2 3) ([] 0 1 5 0 4 5) ([] 1 2 6 1 6 5) ([] 2 3 6 3 6 7) ([] 0 3 4 3 4 7) ([] 4 5 6 4 6 7)
@@ -66,16 +67,17 @@
                         map line $ fn (x)
                           + x $ * idx 8
           :examples $ []
-          :schema $ quote $ Fn (Map Tag Number) (-> JsObject) (:features :io)
+          :schema $ quote $ Fn (Map Tag Number) (-> JsObject) (:features :io :js-ffi)
         'comp-ground $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn comp-ground ()
             let
                 y -10
                 unit 1800
-              object $ {} (:shader ground-wgsl)
-                :topology $ do :line-strip :triangle-list
-                :attrs-list $ [] $ :: :float32x3 :position
-                :data $ -> (range -99 100)
+              object $ {}
+                :shader $ opt $ contract/expect-string |ground.wgsl ground-wgsl
+                :topology $ opt :triangle-list
+                :attrs-list $ opt $ [] (AttrShorthand :float32x3 :position)
+                :data $ opt $ -> (range -99 100)
                   map $ fn (i)
                     let
                         i+1 $ inc i
@@ -84,14 +86,14 @@
                           let
                               j+1 $ inc j
                             []
-                              MeshVertex :vertex $ v3 (* unit i) y $ * unit j
-                              MeshVertex :vertex $ v3 (* unit i+1) y $ * unit j
-                              MeshVertex :vertex $ v3 (* unit i) y $ * unit j+1
-                              MeshVertex :vertex $ v3 (* unit i) y $ * unit j+1
-                              MeshVertex :vertex $ v3 (* unit i+1) y $ * unit j
-                              MeshVertex :vertex $ v3 (* unit i+1) y $ * unit j+1
+                              VertexRow :v1 $ v3 (* unit i) y $ * unit j
+                              VertexRow :v1 $ v3 (* unit i+1) y $ * unit j
+                              VertexRow :v1 $ v3 (* unit i) y $ * unit j+1
+                              VertexRow :v1 $ v3 (* unit i) y $ * unit j+1
+                              VertexRow :v1 $ v3 (* unit i+1) y $ * unit j
+                              VertexRow :v1 $ v3 (* unit i+1) y $ * unit j+1
           :examples $ []
-          :schema $ quote $ Fn (-> JsObject) (:features :io)
+          :schema $ quote $ Fn (-> JsObject) (:features :io :js-ffi)
         'rand-pos $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn rand-pos (n)
             v-scale
@@ -105,14 +107,15 @@
       :ns $ %{} 'NsEntry (:doc |)
         :code $ quote $ ns app.comp.container
           :require
-            lagopus.alias :refer $ group object
+            lagopus.alias :refer $ group object opt AttrShorthand VertexRow
             |../shaders/cube.wgsl :default cube-wgsl
             |../shaders/ground.wgsl :default ground-wgsl
-            lagopus.comp.curves :refer $ comp-curves comp-polylines
+            lagopus.comp.curves :refer $ comp-curves comp-polylines PolylineChunk PolylinePoint
             memof.once :refer $ memof1-call
             app.path :refer $ helix-calc-position
             quaternion.vector :refer $ v+ v-scale v3
             js-ffi.browser :refer $ random
+            js-ffi.contract :as contract
     'app.config $ %{} 'FileEntry
       :defs $ {}
         'dev? $ %{} 'CodeEntry (:doc |)
@@ -163,32 +166,45 @@
           :schema $ quote $ Fn Op (-> Unit) (:features :io :state)
         'main! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn main! () (hint-fn Async)
-            if dev? $ calcit.js/load-console-formatter!
-            calcit.js/js-await $ initializeContext
-            initializeCanvasTextures
-            reset-clear-color! $ .unwrap-or bg-color $ lagopus.config/ClearColor :rgba 0.85 0.89 0.99 1
-            render-app!
-            renderControl
-            startControlLoop 10 onControlEvent
-            calcit.js/set! js/window.__lagopusHandleCompilationInfo handle-compilation
-            calcit.js/set! js/window.onresize $ fn (e) (resetCanvasSize canvas) (initializeCanvasTextures) (paintLagopusTree)
-            resetCanvasSize canvas
-            add-watch! *store :change $ fn (next store) (render-app!)
-            setupMouseEvents canvas
-            if remote-control? $ setupRemoteControl
-            setup-roll!
+            let
+                init-ctx! $ js-cast initializeContext $ Fn (-> JsObject) (:features :js-ffi)
+                init-textures! $ js-cast initializeCanvasTextures $ Fn (-> Unit) (:features :js-ffi)
+                reset-canvas! $ js-cast resetCanvasSize $ Fn lagopus.browser/Canvas (-> Unit) (:features :js-ffi)
+                paint-tree! $ js-cast paintLagopusTree $ Fn (-> Unit) (:features :js-ffi)
+                setup-mouse! $ js-cast setupMouseEvents $ Fn lagopus.browser/Canvas (-> Unit) (:features :js-ffi)
+                setup-remote! $ js-cast setupRemoteControl $ Fn (-> Unit) (:features :js-ffi)
+              if dev? $ calcit.js/load-console-formatter!
+              calcit.js/js-await $ init-ctx!
+              init-textures!
+              reset-clear-color! $ .unwrap-or bg-color $ lagopus.config/ClearColor :rgba 0.85 0.89 0.99 1
+              render-app!
+              lagopus.runtime/start-controls!
+              calcit.js/set! js/window.__lagopusHandleCompilationInfo handle-compilation
+              calcit.js/set! js/window.onresize $ fn (e)
+                hint-fn $ Fn JsObject (-> Unit) (:features :js-ffi)
+                reset-canvas! canvas
+                init-textures!
+                paint-tree!
+              reset-canvas! canvas
+              add-watch! *store :change $ fn (next store) (render-app!)
+              setup-mouse! canvas
+              if remote-control? $ setup-remote!
+              setup-roll!
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
         'reload! $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defn reload! ()
-            if (js-nullish? build-errors)
-              do (reset-memof1-caches!) (render-app!) (remove-watch! *store :change)
-                add-watch! *store :change $ fn (next store) (render-app!)
-                setup-roll!
-                println |Reloaded.
-                hud! |ok~ |OK
-              hud! |error build-errors
+            let
+                show-hud! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :js-ffi)
+                show-hud-str! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
+              if (js-nullish? build-errors)
+                do (reset-memof1-caches!) (render-app!) (remove-watch! *store :change)
+                  add-watch! *store :change $ fn (next store) (render-app!)
+                  setup-roll!
+                  println |Reloaded.
+                  show-hud-str! |ok~ |OK
+                show-hud! |error build-errors
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -196,7 +212,7 @@
           :code $ quote $ defn render-app! ()
             let
                 tree $ comp-container @*store
-              renderLagopusTree tree dispatch!
+              lagopus.runtime/render-tree! tree dispatch!
             , &unit
           :examples $ []
           :schema $ quote $ Fn (-> Unit) (:features :io :js-ffi :state)
@@ -309,10 +325,11 @@
                         - (* time 10000) 200000
                         , 10000 0
                       , p
+                    paint-tree! $ js-cast paintLagopusTree $ Fn (-> Unit) (:features :js-ffi)
                   .!reset atomViewerForward $ v3-js front
                   .!reset atomViewerPosition $ v3-js p
                   .!reset atomViewerUpward $ v3-js up
-                  paintLagopusTree
+                  paint-tree!
                   if (< dt 40) (roll-helix! t0)
                   , &unit
             , &unit
