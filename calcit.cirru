@@ -25,7 +25,7 @@
               comp-cubes $ {} $ :size 1000
               comp-polylines $ {} $ :writer
                 fn (write!)
-                  hint-fn $ Fn
+                  fn-type $ Fn
                     Fn PolylineChunk $ -> Unit
                     -> Unit
                   &doseq
@@ -125,11 +125,12 @@
           :schema $ quote Bool
         'inline-shader $ %{} 'CodeEntry (:doc |)
           :code $ quote $ defmacro inline-shader (path)
-            read-file $ str |shaders/ path |.wgsl
+            let
+                p $ str |shaders/ path |.wgsl
+              quasiquote $ include-text ~p
           :examples $ []
           :schema $ quote $ Macro (Expr String)
             -> $ Expr String
-            :capabilities :fs-read
         'remote-control? $ %{} 'CodeEntry (:doc |)
           :code $ quote $ def remote-control?
             .some? $ get-env |remote-control
@@ -160,12 +161,14 @@
                 next-store $ match op
                   (:tab t) (assoc store :tab t)
                   _ $ do (eprintln ":unknown op" op) store
-              if (not= next-store store) (reset! *store next-store)
+              if (not= next-store store)
+                if (not= next-store store)
+                  do (reset! *store next-store) (render-app!)
             , &unit
           :examples $ []
           :schema $ quote $ Fn Op (-> Unit) (:features :io :state)
         'main! $ %{} 'CodeEntry (:doc |)
-          :code $ quote $ defn main! () (hint-fn Async)
+          :code $ quote $ defn main! () (fn-type Async)
             let
                 init-ctx! $ js-cast initializeContext $ Fn (-> JsObject) (:features :js-ffi)
                 init-textures! $ js-cast initializeCanvasTextures $ Fn (-> Unit) (:features :js-ffi)
@@ -181,12 +184,11 @@
               lagopus.runtime/start-controls!
               calcit.js/set! js/window.__lagopusHandleCompilationInfo handle-compilation
               calcit.js/set! js/window.onresize $ fn (e)
-                hint-fn $ Fn JsObject (-> Unit) (:features :js-ffi)
+                fn-type $ Fn JsObject (-> Unit) (:features :js-ffi)
                 reset-canvas! canvas
                 init-textures!
                 paint-tree!
               reset-canvas! canvas
-              add-watch! *store :change $ fn (next store) (render-app!)
               setup-mouse! canvas
               if remote-control? $ setup-remote!
               setup-roll!
@@ -199,11 +201,7 @@
                 show-hud! $ js-cast hud! $ Fn String JsObject (-> Unit) (:features :js-ffi)
                 show-hud-str! $ js-cast hud! $ Fn String String (-> Unit) (:features :js-ffi)
               if (js-nullish? build-errors)
-                do (reset-memof1-caches!) (render-app!) (remove-watch! *store :change)
-                  add-watch! *store :change $ fn (next store) (render-app!)
-                  setup-roll!
-                  println |Reloaded.
-                  show-hud-str! |ok~ |OK
+                do (reset-memof1-caches!) (render-app!) (setup-roll!) (println |Reloaded.) (show-hud-str! |ok~ |OK)
                 show-hud! |error build-errors
             , &unit
           :examples $ []
@@ -271,7 +269,7 @@
           :code $ quote $ defn roll-cycloid! (t)
             when (< t 200000)
               request-animation-frame! $ fn (d)
-                hint-fn $ Fn Number (-> Unit) (:features :js-ffi)
+                fn-type $ Fn Number (-> Unit) (:features :js-ffi)
                 let
                     dt $ * d 0.001
                     next $ + t dt
@@ -312,7 +310,7 @@
           :code $ quote $ defn roll-helix! (t0)
             reset! *frame $ Some $ request-animation-frame!
               fn (t)
-                hint-fn $ Fn Number (-> Unit) (:features :js-ffi)
+                fn-type $ Fn Number (-> Unit) (:features :js-ffi)
                 let
                     d $ - t t0
                     dt $ * d 0.001
